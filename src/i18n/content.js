@@ -31,7 +31,7 @@ export const content = {
     },
     offers: { title: 'العروض', cta: 'شوف العرض' },
     order: {
-      title: 'اطلب دلوقتي',
+      title: 'استفسر الأن من خلال الواتساب املى الفورم',
       name: 'الاسم',
       phone: 'رقم الموبايل',
       address: '',
@@ -87,7 +87,7 @@ export const content = {
     },
     offers: { title: 'Offers', cta: 'See offer' },
     order: {
-      title: 'Order now',
+      title: 'You will now receive an explanation via WhatsApp. Fill out the form.',
       name: 'Name',
       phone: 'Phone number',
       address: 'Address',

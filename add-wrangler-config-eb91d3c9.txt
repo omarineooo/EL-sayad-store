@@ -1,0 +1,18 @@
+// Rerun-safe: creates wrangler.jsonc for Cloudflare Workers static assets (Vite SPA).
+// Run from project folder: node add-wrangler-config.mjs
+import fs from 'fs';
+const f = 'wrangler.jsonc';
+const want = `{
+  "name": "el-sayad-store",
+  "compatibility_date": "2026-11-26",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
+`;
+if (!fs.existsSync('package.json')) { console.log('FAIL: run this inside the project folder'); process.exit(1); }
+if (fs.existsSync(f) && fs.readFileSync(f, 'utf8') === want) { console.log('OK: no change'); process.exit(0); }
+if (fs.existsSync(f)) { fs.copyFileSync(f, f + '.bak1'); console.log('backup: ' + f + '.bak1'); }
+fs.writeFileSync(f, want);
+console.log('OK: wrangler.jsonc written');
