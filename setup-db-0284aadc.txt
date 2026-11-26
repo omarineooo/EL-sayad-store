@@ -1,0 +1,126 @@
+// setup-db.mjs  (save this .txt as setup-db.mjs in the PROJECT ROOT, next to package.json)
+// Creates the tables, security rules, photo bucket and loads your current products into Supabase.
+// Your database password is typed in the terminal only. It is never saved in any file.
+// Safe to run again.
+//
+// Steps:
+//  1. Supabase dashboard > top bar "Connect" > "Session pooler" > copy the connection string
+//     (looks like postgresql://postgres.xxxx:[YOUR-PASSWORD]@aws-0-....pooler.supabase.com:5432/postgres)
+//  2. In PowerShell inside the project folder run:  node setup-db.mjs
+//  3. Paste the string, press Enter. Type the database password (nothing shows while typing), Enter.
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { execSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
+
+const root = process.cwd()
+const q = (s) => "'" + String(s ?? '').replace(/'/g, "''") + "'"
+const j = (a) => q(JSON.stringify(a || []))
+const imp = (p) => import(pathToFileURL(path.join(root, p)).href)
+
+const { categories } = await imp('src/data/store.js')
+const { products } = await imp('src/data/products.js')
+const { offers } = await imp('src/data/offers.js')
+
+const T = ['categories', 'products', 'offers']
+const steps = []
+const add = (name, sql, optional = false) => steps.push({ name, sql, optional })
+
+add('table categories', `create table if not exists public.categories (slug text primary key, name_ar text not null, name_en text not null, sort integer not null default 0, active boolean not null default true)`)
+add('table products', `create table if not exists public.products (id bigserial primary key, category text not null references public.categories(slug) on update cascade, name_ar text not null, name_en text not null, price numeric not null, old_price numeric, sizes jsonb not null default '[]', colors_ar jsonb not null default '[]', colors_en jsonb not null default '[]', desc_ar text not null default '', desc_en text not null default '', images jsonb not null default '[]', active boolean not null default true, sort integer not null default 0, created_at timestamptz not null default now())`)
+add('table offers', `create table if not exists public.offers (id bigserial primary key, title_ar text not null, title_en text not null, note_ar text not null default '', note_en text not null default '', link text not null default '', active boolean not null default true, sort integer not null default 0)`)
+for (const t of T) {
+  add(`security on ${t}`, `alter table public.${t} enable row level security`)
+  add(`policy read ${t}`, `drop policy if exists "read ${t}" on public.${t}`)
+  add(`policy read ${t} (create)`, `create policy "read ${t}" on public.${t} for select using (true)`)
+  add(`policy admin ${t}`, `drop policy if exists "admin write ${t}" on public.${t}`)
+  add(`policy admin ${t} (create)`, `create policy "admin write ${t}" on public.${t} for all to authenticated using (true) with check (true)`)
+}
+add('photo bucket', `insert into storage.buckets (id, name, public) values ('product-images', 'product-images', true) on conflict (id) do update set public = true`, true)
+add('bucket read policy (drop)', `drop policy if exists "read product images" on storage.objects`, true)
+add('bucket read policy', `create policy "read product images" on storage.objects for select using (bucket_id = 'product-images')`, true)
+add('bucket admin policy (drop)', `drop policy if exists "admin write product images" on storage.objects`, true)
+add('bucket admin policy', `create policy "admin write product images" on storage.objects for all to authenticated using (bucket_id = 'product-images') with check (bucket_id = 'product-images')`, true)
+
+add('data: categories', `insert into public.categories (slug, name_ar, name_en, sort) values ${categories.map((c, i) => `(${q(c.slug)}, ${q(c.ar)}, ${q(c.en)}, ${i})`).join(', ')} on conflict (slug) do nothing`)
+add('data: products', `insert into public.products (id, category, name_ar, name_en, price, old_price, sizes, colors_ar, colors_en, desc_ar, desc_en, images, sort) values ${products.map((p, i) => `(${Number(p.id)}, ${q(p.category)}, ${q(p.nameAr)}, ${q(p.nameEn)}, ${Number(p.price)}, ${p.oldPrice ? Number(p.oldPrice) : 'null'}, ${j(p.sizes)}, ${j(p.colorsAr)}, ${j(p.colorsEn)}, ${q(p.descAr)}, ${q(p.descEn)}, ${j(p.images)}, ${i})`).join(', ')} on conflict (id) do nothing`)
+add('data: products counter', `select setval(pg_get_serial_sequence('public.products', 'id'), greatest(1, (select max(id) from public.products)))`)
+if (offers?.items?.length) {
+  add('data: offers', `insert into public.offers (id, title_ar, title_en, note_ar, note_en, link, active, sort) values ${offers.items.map((x, i) => `(${Number(x.id)}, ${q(x.titleAr)}, ${q(x.titleEn)}, ${q(x.noteAr)}, ${q(x.noteEn)}, ${q(x.link)}, ${!!offers.enabled}, ${i})`).join(', ')} on conflict (id) do nothing`)
+  add('data: offers counter', `select setval(pg_get_serial_sequence('public.offers', 'id'), greatest(1, (select max(id) from public.offers)))`)
+}
+
+if (process.env.SAYAD_DUMP) { fs.writeFileSync(process.env.SAYAD_DUMP, steps.map((s) => s.sql + ';').join('\n')); console.log('dumped', steps.length); process.exit(0) }
+
+// ---- connect ----
+// small line reader: works for typing in a terminal and for piped input
+const stdin = process.stdin
+stdin.setEncoding('utf8')
+let pending = ''
+let waiter = null
+const tty = !!stdin.isTTY
+if (tty) stdin.setRawMode(true)
+stdin.resume()
+function readLine(hidden) {
+  return new Promise((resolve) => {
+    let line = ''
+    const feed = () => {
+      while (pending.length) {
+        const c = pending[0]; pending = pending.slice(1)
+        if (c === '\r' || c === '\n') { if (tty) process.stdout.write('\n'); waiter = null; return resolve(line) }
+        if (c === '\u0003') process.exit(1)
+        if (c === '\u007f' || c === '\b') { line = line.slice(0, -1); continue }
+        line += c
+        if (tty && !hidden) process.stdout.write(c)
+      }
+    }
+    waiter = feed
+    feed()
+  })
+}
+stdin.on('data', (d) => { pending += d; if (waiter) waiter() })
+const ask = (m) => { process.stdout.write(m); return readLine(false) }
+const askHidden = (m) => { process.stdout.write(m); return readLine(true) }
+
+let pg
+try { pg = createRequire(path.join(root, 'package.json'))('pg') } catch {
+  console.log('Installing the "pg" package (one time)...')
+  execSync('npm install pg --no-save', { stdio: 'inherit', cwd: root })
+  pg = createRequire(path.join(root, 'package.json'))('pg')
+}
+const Client = pg.Client || pg.default.Client
+
+const raw = (await ask('Paste the Session pooler connection string, then Enter:\n> ')).trim()
+let u
+try { u = new URL(raw.replace(/\[YOUR-PASSWORD\]/gi, 'x')) } catch { console.log('FAIL that does not look like a connection string.'); process.exit(1) }
+if (u.hostname.startsWith('db.') && !u.hostname.includes('pooler')) console.log('WARN this looks like the Direct connection. If it fails, use "Session pooler" instead.')
+const password = await askHidden('Database password (typing is hidden), then Enter: ')
+if (tty) stdin.setRawMode(false)
+stdin.pause()
+
+const client = new Client({
+  host: u.hostname, port: Number(u.port || 5432), database: decodeURIComponent(u.pathname.slice(1) || 'postgres'),
+  user: decodeURIComponent(u.username), password, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 20000,
+})
+try { await client.connect() } catch (e) {
+  console.log('FAIL cannot connect: ' + e.message)
+  console.log('Check: Session pooler string (not Direct), correct password, project not paused.')
+  process.exit(1)
+}
+console.log('OK   connected to the database')
+
+let failed = 0, warned = 0
+for (const s of steps) {
+  try { await client.query(s.sql); console.log('OK   ' + s.name) } catch (e) {
+    if (s.optional) { warned++; console.log('WARN ' + s.name + ': ' + e.message) } else { failed++; console.log('FAIL ' + s.name + ': ' + e.message); break }
+  }
+}
+if (!failed) {
+  const c = await client.query('select (select count(*) from public.categories) c, (select count(*) from public.products) p, (select count(*) from public.offers) o')
+  console.log(`OK   check: ${c.rows[0].c} categories, ${c.rows[0].p} products, ${c.rows[0].o} offers in the database`)
+  const b = await client.query("select count(*) n from storage.buckets where id = 'product-images'").catch(() => null)
+  console.log((b && Number(b.rows[0].n) ? 'OK   ' : 'WARN ') + 'check: photo bucket product-images')
+}
+await client.end()
+console.log(failed ? 'STOPPED. Send me the FAIL line.' : warned ? 'Done with warnings. Send me the WARN lines.' : 'All done.')

@@ -1,0 +1,22 @@
+# dependencies and build output
+node_modules
+dist
+# local settings (the same values are set in Cloudflare)
+.env
+.env.*
+!.env.example
+# backups made by the install scripts
+*.bak
+*.bak[0-9]*
+# one-off helper scripts and downloads
+install-*.mjs
+wire-*.mjs
+setup-*.mjs
+add-*.mjs
+prep-*.mjs
+gen-*.mjs
+forest-scene*.png
+# system files
+.DS_Store
+Thumbs.db
+*.log

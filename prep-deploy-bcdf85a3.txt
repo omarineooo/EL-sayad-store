@@ -1,0 +1,47 @@
+// prep-deploy.mjs  (save this .txt as prep-deploy.mjs in the PROJECT ROOT, next to package.json)
+// Prepares the project for GitHub + Cloudflare Pages: .gitignore, .env.example,
+// and a check that /admin and /category/x will work on refresh.
+// Safe to run again. Never overwrites a file that already has your own content.
+// Run:  node prep-deploy.mjs
+import fs from 'node:fs'
+import path from 'node:path'
+
+const root = process.cwd()
+const log = (k, m) => console.log(k.padEnd(5) + ' ' + m)
+if (!fs.existsSync(path.join(root, 'package.json'))) { log('FAIL', 'run from the project root'); process.exit(1) }
+
+// .gitignore: keep secrets, backups and one-off helper scripts out of GitHub
+const want = [
+  '# dependencies and build output', 'node_modules', 'dist',
+  '# local settings (the same values are set in Cloudflare)', '.env', '.env.*', '!.env.example',
+  '# backups made by the install scripts', '*.bak', '*.bak[0-9]*',
+  '# one-off helper scripts and downloads', 'install-*.mjs', 'wire-*.mjs', 'setup-*.mjs', 'add-*.mjs', 'prep-*.mjs', 'gen-*.mjs', 'forest-scene*.png',
+  '# system files', '.DS_Store', 'Thumbs.db', '*.log',
+]
+const gi = path.join(root, '.gitignore')
+const cur = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : ''
+const have = new Set(cur.split(/\r?\n/).map((l) => l.trim()))
+const missing = want.filter((l) => !l.startsWith('#') && !have.has(l))
+if (missing.length) {
+  const block = want.filter((l) => !have.has(l) || l.startsWith('#')).join('\n')
+  fs.writeFileSync(gi, (cur && !cur.endsWith('\n') ? cur + '\n' : cur) + (cur ? '\n' : '') + block + '\n')
+  log('OK', '.gitignore updated (' + missing.length + ' rules added)')
+} else log('OK', '.gitignore already complete')
+
+// SPA routing: Cloudflare Pages already serves index.html for unknown paths (/admin, /category/x),
+// as long as the project has NO top-level 404.html. So no redirects file is needed. We only check that.
+const has404 = ['404.html', 'public/404.html'].some((p) => fs.existsSync(path.join(root, p)))
+log(has404 ? 'WARN' : 'OK', has404 ? '404.html found: remove it, otherwise /admin shows a 404 on refresh' : 'no 404.html (good: /admin and /category/x work on refresh)')
+
+// .env.example: the names of the variables, no values
+const ex = path.join(root, '.env.example')
+if (!fs.existsSync(ex)) {
+  fs.writeFileSync(ex, 'VITE_SUPABASE_URL=\nVITE_SUPABASE_ANON_KEY=\n')
+  log('OK', '.env.example created')
+} else log('OK', '.env.example already exists')
+
+// checks
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+log(pkg.scripts?.build ? 'OK' : 'FAIL', 'check: npm run build exists')
+log(fs.readFileSync(gi, 'utf8').split(/\r?\n/).includes('.env') ? 'OK' : 'FAIL', 'check: .env is ignored')
+console.log('Done.')

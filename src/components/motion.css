@@ -1,0 +1,45 @@
+
+/* ===== Motion (El Sayad) ===== */
+:root { --ease: cubic-bezier(.16, 1, .3, 1); --dir: 1; }
+html[dir='rtl'] { --dir: -1; }
+
+.rv { opacity: 0; transition: opacity .9s var(--ease) var(--rv-d, 0ms), transform .9s var(--ease) var(--rv-d, 0ms), clip-path 1s var(--ease) var(--rv-d, 0ms); }
+.rv-up { transform: translateY(38px); }
+.rv-down { transform: translateY(-38px); }
+.rv-start { transform: translateX(calc(-56px * var(--dir))); }
+.rv-end { transform: translateX(calc(56px * var(--dir))); }
+.rv-scale { transform: scale(.94); }
+.rv-mask { opacity: 1; transform: translateY(42%); clip-path: inset(100% 0 0 0); }
+.rv-rise { opacity: 1; transform: translateY(112%); transition-duration: 1.2s; }
+.rv-in { opacity: 1; transform: none; clip-path: inset(-40% -5% -40% -5%); }
+.rv-rise.rv-in { clip-path: none; }
+
+/* Page transition: soft fade-up plus a mustard wipe */
+.page-enter { animation: pageIn .75s var(--ease) both; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.curtain { position: fixed; inset: 0; z-index: 60; pointer-events: none; background: #e0a526; border-bottom: 4px solid #0c0c0c; transform-origin: top; animation: curtain .85s cubic-bezier(.77, 0, .18, 1) both; }
+@keyframes curtain { 0%, 12% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+
+/* Navbar slides in once */
+#root header { animation: navIn .8s var(--ease) both; }
+@keyframes navIn { from { transform: translateY(-100%); } to { transform: none; } }
+
+/* Two-column product page enters from both sides */
+.stag > * { animation: kid 1s var(--ease) both; }
+.stag > :nth-child(1) { --kx: calc(-48px * var(--dir)); animation-delay: .1s; }
+.stag > :nth-child(2) { --kx: calc(48px * var(--dir)); animation-delay: .22s; }
+@keyframes kid { from { opacity: 0; transform: translateX(var(--kx, 0)); } to { opacity: 1; transform: none; } }
+
+/* Hover: image zoom inside cards, link underline slide */
+.card-media { overflow: hidden; }
+.card-media > * { transition: transform .9s var(--ease); }
+.group:hover .card-media > * { transform: scale(1.07); }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='on']) .rv, html:not([data-motion='on']) .rv-in { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }
+  html:not([data-motion='on']) .page-enter, html:not([data-motion='on']) .stag > *, html:not([data-motion='on']) #root header { animation: none !important; }
+  html:not([data-motion='on']) .curtain { display: none !important; }
+  html:not([data-motion='on']) .card-media > * { transition: none !important; }
+  html:not([data-motion='on']) { scroll-behavior: auto !important; }
+}
+/* ===== end Motion ===== */

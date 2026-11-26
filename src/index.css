@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+/* Brand theme. Gives classes like bg-sayad, text-sayad, border-sayad, bg-night, font-display. */
+@theme {
+  --color-sayad: #e0a526;
+  --color-sayad-dark: #b88414;
+  --color-night: #0c0c0c;
+  --color-panel: #161616;
+  --color-edge: #262626;
+  --color-mute: #9a9a9a;
+  --font-display: 'Anton', 'Cairo', sans-serif;
+  --font-body: 'Cairo', system-ui, sans-serif;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-night text-white font-body leading-relaxed; }
+}
+
