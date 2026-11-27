@@ -17,3 +17,7 @@
   body { @apply bg-night text-white font-body leading-relaxed; }
 }
 
+/* sayad-form-fix */
+form input, form select, form textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+form .grid > *, form .flex > *, .grid > * { min-width: 0; }
+form { max-width: 100%; box-sizing: border-box; }
