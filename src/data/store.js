@@ -3,7 +3,7 @@ export const store = {
   nameAr: 'الصياد ستور',
   nameEn: 'El Sayad Store',
   // Owner WhatsApp number in international format, digits only (no + or spaces).
-  whatsapp: '01120315131',
+  whatsapp: '+20 11 20315131',
   phone: '+20 11 20315131',
   instagram: 'https://www.instagram.com/elsayad.store?fbclid=IwY2xjawV1EJZleHRuA2FlbQIxMABwZG9mBWJyaWQRMURrdTJSUG1RQ21MMFVoOUZzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfsXLH5VFGfV8i6w9XPapNmQuudg6wxMEsKLev-0sl0SSxh7iQwP0NRljbz4U_aem_B9id4lxuPKutDh4J66zpTQ',
   facebook: 'https://www.facebook.com/elsayad.shoz',
